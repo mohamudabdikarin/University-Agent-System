@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UAMS — University Admin Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1B3A6B;
+    --navy-light: #243f72;
+    --blue: #2E75B6;
+    --gold: #C9A227;
+    --gold-light: #f0c84a;
+    --red: #c0392b;
+    --green: #27ae60;
+    --orange: #e67e22;
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --surface2: #f8f9fc;
+    --text: #1a1a2e;
+    --text2: #5a6480;
+    --border: #e2e6f0;
+    --sidebar-w: 240px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); display:flex; min-height:100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width:var(--sidebar-w); background:var(--navy); display:flex; flex-direction:column;
+    position:fixed; top:0; left:0; height:100vh; z-index:100;
+  }
+  .sidebar-logo {
+    padding:24px 20px 20px; border-bottom:1px solid rgba(255,255,255,0.08);
+  }
+  .sidebar-logo .tag { font-size:9px; letter-spacing:3px; color:var(--gold); text-transform:uppercase; font-weight:600; margin-bottom:4px; }
+  .sidebar-logo .name { font-size:17px; font-weight:700; color:#fff; line-height:1.2; }
+  .sidebar-logo .sub { font-size:11px; color:rgba(255,255,255,0.45); margin-top:2px; }
+  .sidebar-role {
+    margin:16px 12px; background:rgba(201,162,39,0.15); border:1px solid rgba(201,162,39,0.3);
+    border-radius:8px; padding:10px 12px; display:flex; align-items:center; gap:8px;
+  }
+  .sidebar-role .avatar {
+    width:32px; height:32px; border-radius:50%; background:var(--gold); display:flex; align-items:center;
+    justify-content:center; font-weight:700; font-size:13px; color:var(--navy); flex-shrink:0;
+  }
+  .sidebar-role .info .r { font-size:11px; color:var(--gold); font-weight:600; }
+  .sidebar-role .info .n { font-size:12px; color:#fff; font-weight:500; }
+  nav { flex:1; padding:8px 0; overflow-y:auto; }
+  .nav-section { padding:12px 16px 4px; font-size:9px; letter-spacing:2.5px; color:rgba(255,255,255,0.3); text-transform:uppercase; font-weight:600; }
+  .nav-item {
+    display:flex; align-items:center; gap:10px; padding:9px 16px; margin:1px 8px;
+    border-radius:8px; cursor:pointer; transition:all 0.15s; color:rgba(255,255,255,0.6); font-size:13.5px; font-weight:500;
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.07); color:#fff; }
+  .nav-item.active { background:rgba(201,162,39,0.18); color:var(--gold-light); }
+  .nav-item .icon { font-size:16px; width:20px; text-align:center; }
+  .nav-item .badge { margin-left:auto; background:var(--gold); color:var(--navy); font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; }
+  .sidebar-footer { padding:16px 12px; border-top:1px solid rgba(255,255,255,0.08); }
+  .lang-toggle {
+    display:flex; background:rgba(255,255,255,0.08); border-radius:6px; overflow:hidden; margin-bottom:10px;
+  }
+  .lang-btn { flex:1; padding:6px; font-size:11px; font-weight:600; text-align:center; cursor:pointer; color:rgba(255,255,255,0.5); transition:all 0.15s; }
+  .lang-btn.active { background:var(--gold); color:var(--navy); }
+
+  /* MAIN */
+  .main { margin-left:var(--sidebar-w); flex:1; display:flex; flex-direction:column; min-height:100vh; }
+  .topbar {
+    background:var(--surface); border-bottom:1px solid var(--border); padding:0 28px;
+    height:60px; display:flex; align-items:center; gap:16px; position:sticky; top:0; z-index:50;
+  }
+  .topbar-title { font-size:16px; font-weight:700; color:var(--navy); flex:1; }
+  .topbar-title span { color:var(--text2); font-weight:400; font-size:14px; }
+  .topbar-date { font-size:12px; color:var(--text2); font-family:'DM Mono',monospace; }
+  .notif-btn {
+    width:36px; height:36px; border-radius:8px; border:1px solid var(--border); background:var(--surface2);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; font-size:16px;
+  }
+  .notif-dot { position:absolute; top:6px; right:6px; width:8px; height:8px; background:var(--red); border-radius:50%; border:2px solid #fff; }
+
+  .content { padding:24px 28px; flex:1; }
+
+  /* ALERT BANNER */
+  .alert-banner {
+    background:linear-gradient(135deg, #fff8e1, #fffde7); border:1px solid var(--gold);
+    border-left:4px solid var(--gold); border-radius:10px; padding:12px 16px;
+    display:flex; align-items:center; gap:12px; margin-bottom:20px;
+  }
+  .alert-banner .icon { font-size:20px; }
+  .alert-banner .text { font-size:13px; color:#7d5a00; font-weight:500; }
+  .alert-banner .text strong { color:#5c4000; }
+  .alert-banner .btn {
+    margin-left:auto; background:var(--gold); color:var(--navy); font-size:12px; font-weight:700;
+    padding:5px 12px; border-radius:6px; cursor:pointer; white-space:nowrap; border:none;
+  }
+
+  /* KPI GRID */
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+  .kpi-card {
+    background:var(--surface); border-radius:14px; padding:20px;
+    border:1px solid var(--border); position:relative; overflow:hidden; transition:transform 0.2s;
+  }
+  .kpi-card:hover { transform:translateY(-2px); }
+  .kpi-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  }
+  .kpi-card.blue::before { background:var(--blue); }
+  .kpi-card.gold::before { background:var(--gold); }
+  .kpi-card.green::before { background:var(--green); }
+  .kpi-card.red::before { background:var(--red); }
+  .kpi-label { font-size:11px; color:var(--text2); font-weight:600; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; }
+  .kpi-value { font-size:32px; font-weight:700; color:var(--navy); line-height:1; margin-bottom:6px; font-family:'DM Mono',monospace; }
+  .kpi-sub { font-size:12px; color:var(--text2); display:flex; align-items:center; gap:4px; }
+  .kpi-sub .up { color:var(--green); font-weight:600; }
+  .kpi-sub .down { color:var(--red); font-weight:600; }
+  .kpi-icon { position:absolute; right:16px; top:16px; font-size:28px; opacity:0.12; }
+
+  /* MID ROW */
+  .mid-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:24px; }
+
+  /* CHART CARD */
+  .card { background:var(--surface); border-radius:14px; border:1px solid var(--border); padding:20px; }
+  .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .card-title { font-size:14px; font-weight:700; color:var(--navy); }
+  .card-action { font-size:12px; color:var(--blue); cursor:pointer; font-weight:500; }
+
+  /* DONUT CHART */
+  .donut-wrap { display:flex; align-items:center; gap:20px; }
+  .donut-svg { flex-shrink:0; }
+  .donut-legend { display:flex; flex-direction:column; gap:8px; }
+  .legend-item { display:flex; align-items:center; gap:8px; font-size:12px; }
+  .legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .legend-label { color:var(--text2); flex:1; }
+  .legend-val { font-weight:700; color:var(--text); font-family:'DM Mono',monospace; font-size:12px; }
+
+  /* BAR CHART */
+  .bar-chart { display:flex; align-items:flex-end; gap:8px; height:100px; }
+  .bar-wrap { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .bar { width:100%; border-radius:4px 4px 0 0; transition:opacity 0.2s; cursor:pointer; }
+  .bar:hover { opacity:0.8; }
+  .bar-label { font-size:10px; color:var(--text2); font-family:'DM Mono',monospace; }
+  .bar-val { font-size:10px; font-weight:600; color:var(--navy); }
+
+  /* MOU CARD */
+  .mou-list { display:flex; flex-direction:column; gap:8px; }
+  .mou-item {
+    display:flex; align-items:center; gap:10px; padding:10px 12px;
+    background:var(--surface2); border-radius:8px; border:1px solid var(--border);
+  }
+  .mou-avatar { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0; }
+  .mou-info { flex:1; min-width:0; }
+  .mou-name { font-size:12px; font-weight:600; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mou-date { font-size:11px; color:var(--text2); }
+  .mou-badge { font-size:10px; font-weight:700; padding:3px 8px; border-radius:20px; white-space:nowrap; }
+  .badge-red { background:#fde8e8; color:var(--red); }
+  .badge-orange { background:#fef0e0; color:var(--orange); }
+  .badge-gold { background:#fff8e1; color:#8a6800; }
+
+  /* BOTTOM ROW */
+  .bottom-row { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; }
+
+  /* TABLE */
+  .data-table { width:100%; border-collapse:collapse; }
+  .data-table th { font-size:11px; color:var(--text2); font-weight:600; text-transform:uppercase; letter-spacing:0.8px; padding:8px 12px; text-align:left; border-bottom:2px solid var(--border); }
+  .data-table td { padding:10px 12px; font-size:13px; border-bottom:1px solid var(--border); color:var(--text); }
+  .data-table tr:last-child td { border-bottom:none; }
+  .data-table tr:hover td { background:var(--surface2); }
+  .agent-name { font-weight:600; color:var(--navy); }
+  .agent-type { font-size:10px; color:var(--text2); background:var(--surface2); padding:2px 6px; border-radius:4px; }
+  .status-badge { font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px; }
+  .status-active { background:#e8f8f0; color:var(--green); }
+  .status-pending { background:#fff8e1; color:#8a6800; }
+  .status-suspended { background:#fde8e8; color:var(--red); }
+  .tier-badge { font-size:10px; font-weight:700; padding:2px 8px; border-radius:4px; }
+  .tier-gold { background:linear-gradient(135deg,#f0c84a,#c9a227); color:#fff; }
+  .tier-silver { background:linear-gradient(135deg,#bdc3c7,#95a5a6); color:#fff; }
+  .tier-bronze { background:linear-gradient(135deg,#cd7f32,#a0522d); color:#fff; }
+
+  /* QUICK ACTIONS */
+  .quick-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .quick-action {
+    background:var(--surface2); border:1px solid var(--border); border-radius:10px;
+    padding:12px; cursor:pointer; transition:all 0.15s; text-align:center;
+  }
+  .quick-action:hover { border-color:var(--blue); background:#f0f5ff; }
+  .quick-action .qa-icon { font-size:22px; margin-bottom:4px; }
+  .quick-action .qa-label { font-size:11px; font-weight:600; color:var(--navy); }
+  .quick-action .qa-sub { font-size:10px; color:var(--text2); margin-top:2px; }
+
+  /* ANIM */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .kpi-card { animation:fadeUp 0.4s ease both; }
+  .kpi-card:nth-child(1) { animation-delay:0.05s; }
+  .kpi-card:nth-child(2) { animation-delay:0.1s; }
+  .kpi-card:nth-child(3) { animation-delay:0.15s; }
+  .kpi-card:nth-child(4) { animation-delay:0.2s; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="tag">uams.my</div>
+    <div class="name">University AMS</div>
+    <div class="sub">Agent Management System</div>
+  </div>
+  <div class="sidebar-role">
+    <div class="avatar">UA</div>
+    <div class="info">
+      <div class="r">University Admin</div>
+      <div class="n">Siti Rahimah</div>
+    </div>
+  </div>
+  <nav>
+    <div class="nav-section">Overview</div>
+    <div class="nav-item active"><span class="icon">📊</span> Dashboard</div>
+    <div class="nav-item"><span class="icon">🔔</span> Notifications <span class="badge">7</span></div>
+    <div class="nav-section">Agents</div>
+    <div class="nav-item"><span class="icon">🏢</span> Main Agents <span class="badge">3</span></div>
+    <div class="nav-item"><span class="icon">👤</span> Sub Agents</div>
+    <div class="nav-section">Applications</div>
+    <div class="nav-item"><span class="icon">📋</span> All Applications <span class="badge">12</span></div>
+    <div class="nav-item"><span class="icon">🎓</span> Enrolments</div>
+    <div class="nav-section">Finance</div>
+    <div class="nav-item"><span class="icon">💰</span> Commissions <span class="badge">5</span></div>
+    <div class="nav-item"><span class="icon">📈</span> Reports</div>
+    <div class="nav-section">System</div>
+    <div class="nav-item"><span class="icon">⚙️</span> Settings</div>
+    <div class="nav-item"><span class="icon">🔐</span> Audit Log</div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="lang-toggle">
+      <div class="lang-btn active">EN</div>
+      <div class="lang-btn">中文</div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-title">Dashboard <span>/ University Admin</span></div>
+    <div class="topbar-date">28 Mar 2026</div>
+    <div class="notif-btn">🔔<span class="notif-dot"></span></div>
+  </div>
+
+  <div class="content">
+
+    <!-- ALERT -->
+    <div class="alert-banner">
+      <div class="icon">⚠️</div>
+      <div class="text"><strong>3 Main Agents</strong> have MOUs expiring within 30 days. Renewal action required.</div>
+      <button class="btn">View All</button>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card blue">
+        <div class="kpi-icon">🏢</div>
+        <div class="kpi-label">Active Main Agents</div>
+        <div class="kpi-value">47</div>
+        <div class="kpi-sub"><span class="up">↑ 3</span> this month · 12 intl</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-icon">📋</div>
+        <div class="kpi-label">Applications (YTD)</div>
+        <div class="kpi-value">1,284</div>
+        <div class="kpi-sub"><span class="up">↑ 18%</span> vs last year</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-icon">🎓</div>
+        <div class="kpi-label">Enrolled Students</div>
+        <div class="kpi-value">312</div>
+        <div class="kpi-sub">Conversion: <strong>24.3%</strong></div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-icon">💰</div>
+        <div class="kpi-label">Commission Pending</div>
+        <div class="kpi-value">RM 84k</div>
+        <div class="kpi-sub"><span class="down">5</span> awaiting approval</div>
+      </div>
+    </div>
+
+    <!-- MID ROW -->
+    <div class="mid-row">
+
+      <!-- Donut -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Application Pipeline</div>
+          <div class="card-action">Details →</div>
+        </div>
+        <div class="donut-wrap">
+          <svg class="donut-svg" width="110" height="110" viewBox="0 0 110 110">
+            <circle cx="55" cy="55" r="40" fill="none" stroke="#f0f2f7" stroke-width="18"/>
+            <!-- Enrolled 24% -->
+            <circle cx="55" cy="55" r="40" fill="none" stroke="#27ae60" stroke-width="18"
+              stroke-dasharray="60 192" stroke-dashoffset="0" transform="rotate(-90 55 55)"/>
+            <!-- Offered 15% -->
+            <circle cx="55" cy="55" r="40" fill="none" stroke="#2E75B6" stroke-width="18"
+              stroke-dasharray="38 214" stroke-dashoffset="-60" transform="rotate(-90 55 55)"/>
+            <!-- Under Review 22% -->
+            <circle cx="55" cy="55" r="40" fill="none" stroke="#C9A227" stroke-width="18"
+              stroke-dasharray="55 197" stroke-dashoffset="-98" transform="rotate(-90 55 55)"/>
+            <!-- Rejected 14% -->
+            <circle cx="55" cy="55" r="40" fill="none" stroke="#c0392b" stroke-width="18"
+              stroke-dasharray="35 217" stroke-dashoffset="-153" transform="rotate(-90 55 55)"/>
+            <!-- Submitted 25% -->
+            <circle cx="55" cy="55" r="40" fill="none" stroke="#95a5a6" stroke-width="18"
+              stroke-dasharray="64 188" stroke-dashoffset="-188" transform="rotate(-90 55 55)"/>
+            <text x="55" y="51" text-anchor="middle" font-size="13" font-weight="700" fill="#1B3A6B" font-family="DM Sans">1,284</text>
+            <text x="55" y="64" text-anchor="middle" font-size="9" fill="#5a6480" font-family="DM Sans">total</text>
+          </svg>
+          <div class="donut-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#27ae60"></div><div class="legend-label">Enrolled</div><div class="legend-val">312</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#2E75B6"></div><div class="legend-label">Offered</div><div class="legend-val">192</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#C9A227"></div><div class="legend-label">Under Review</div><div class="legend-val">283</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#c0392b"></div><div class="legend-label">Rejected</div><div class="legend-val">178</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#95a5a6"></div><div class="legend-label">Submitted</div><div class="legend-val">319</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bar chart -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Monthly Enrolments</div>
+          <div class="card-action">2026</div>
+        </div>
+        <div class="bar-chart">
+          <div class="bar-wrap"><div class="bar-val">24</div><div class="bar" style="height:48px;background:#2E75B6;opacity:0.5"></div><div class="bar-label">Oct</div></div>
+          <div class="bar-wrap"><div class="bar-val">31</div><div class="bar" style="height:62px;background:#2E75B6;opacity:0.6"></div><div class="bar-label">Nov</div></div>
+          <div class="bar-wrap"><div class="bar-val">18</div><div class="bar" style="height:36px;background:#2E75B6;opacity:0.5"></div><div class="bar-label">Dec</div></div>
+          <div class="bar-wrap"><div class="bar-val">42</div><div class="bar" style="height:84px;background:#2E75B6;opacity:0.7"></div><div class="bar-label">Jan</div></div>
+          <div class="bar-wrap"><div class="bar-val">39</div><div class="bar" style="height:78px;background:#2E75B6;opacity:0.7"></div><div class="bar-label">Feb</div></div>
+          <div class="bar-wrap"><div class="bar-val">58</div><div class="bar" style="height:100px;background:#1B3A6B"></div><div class="bar-label">Mar</div></div>
+        </div>
+      </div>
+
+      <!-- MOU expiry -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">MOU Expiring Soon</div>
+          <div class="card-action">View All</div>
+        </div>
+        <div class="mou-list">
+          <div class="mou-item">
+            <div class="mou-avatar" style="background:#fde8e8;color:#c0392b">GE</div>
+            <div class="mou-info">
+              <div class="mou-name">Global Edu Partners</div>
+              <div class="mou-date">Expires 15 Apr 2026</div>
+            </div>
+            <div class="mou-badge badge-red">18 days</div>
+          </div>
+          <div class="mou-item">
+            <div class="mou-avatar" style="background:#fef0e0;color:#e67e22">BR</div>
+            <div class="mou-info">
+              <div class="mou-name">Bright Road Consult</div>
+              <div class="mou-date">Expires 2 May 2026</div>
+            </div>
+            <div class="mou-badge badge-orange">35 days</div>
+          </div>
+          <div class="mou-item">
+            <div class="mou-avatar" style="background:#fff8e1;color:#c9a227">SE</div>
+            <div class="mou-info">
+              <div class="mou-name">Star Education HK</div>
+              <div class="mou-date">Expires 20 May 2026</div>
+            </div>
+            <div class="mou-badge badge-gold">53 days</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM ROW -->
+    <div class="bottom-row">
+
+      <!-- Top Agents Table -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Top Performing Main Agents</div>
+          <div class="card-action">Full Report →</div>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Agent</th>
+              <th>Tier</th>
+              <th>Enrolled</th>
+              <th>Conv%</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:var(--text2);font-family:'DM Mono',monospace">1</td>
+              <td><div class="agent-name">Global Edu Partners</div><div class="agent-type">Company · International</div></td>
+              <td><span class="tier-badge tier-gold">Gold</span></td>
+              <td style="font-weight:700;font-family:'DM Mono',monospace">58</td>
+              <td style="color:var(--green);font-weight:600">31.2%</td>
+              <td><span class="status-badge status-active">Active</span></td>
+            </tr>
+            <tr>
+              <td style="color:var(--text2);font-family:'DM Mono',monospace">2</td>
+              <td><div class="agent-name">Ahmad bin Razak</div><div class="agent-type">Individual · Local</div></td>
+              <td><span class="tier-badge tier-gold">Gold</span></td>
+              <td style="font-weight:700;font-family:'DM Mono',monospace">44</td>
+              <td style="color:var(--green);font-weight:600">28.7%</td>
+              <td><span class="status-badge status-active">Active</span></td>
+            </tr>
+            <tr>
+              <td style="color:var(--text2);font-family:'DM Mono',monospace">3</td>
+              <td><div class="agent-name">Bright Road Consult</div><div class="agent-type">Company · Local</div></td>
+              <td><span class="tier-badge tier-silver">Silver</span></td>
+              <td style="font-weight:700;font-family:'DM Mono',monospace">37</td>
+              <td style="color:var(--orange);font-weight:600">22.4%</td>
+              <td><span class="status-badge status-active">Active</span></td>
+            </tr>
+            <tr>
+              <td style="color:var(--text2);font-family:'DM Mono',monospace">4</td>
+              <td><div class="agent-name">Lin Wei</div><div class="agent-type">Individual · International</div></td>
+              <td><span class="tier-badge tier-silver">Silver</span></td>
+              <td style="font-weight:700;font-family:'DM Mono',monospace">29</td>
+              <td style="color:var(--orange);font-weight:600">19.1%</td>
+              <td><span class="status-badge status-active">Active</span></td>
+            </tr>
+            <tr>
+              <td style="color:var(--text2);font-family:'DM Mono',monospace">5</td>
+              <td><div class="agent-name">Star Education HK</div><div class="agent-type">Company · International</div></td>
+              <td><span class="tier-badge tier-bronze">Bronze</span></td>
+              <td style="font-weight:700;font-family:'DM Mono',monospace">14</td>
+              <td style="color:var(--text2);font-weight:600">11.3%</td>
+              <td><span class="status-badge status-pending">Pending</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Quick Actions</div>
+        </div>
+        <div class="quick-grid">
+          <div class="quick-action">
+            <div class="qa-icon">✅</div>
+            <div class="qa-label">Approve Agents</div>
+            <div class="qa-sub">3 pending</div>
+          </div>
+          <div class="quick-action">
+            <div class="qa-icon">👤</div>
+            <div class="qa-label">Sub Agent Review</div>
+            <div class="qa-sub">2 pending</div>
+          </div>
+          <div class="quick-action">
+            <div class="qa-icon">📋</div>
+            <div class="qa-label">Applications</div>
+            <div class="qa-sub">12 under review</div>
+          </div>
+          <div class="quick-action">
+            <div class="qa-icon">💰</div>
+            <div class="qa-label">Commissions</div>
+            <div class="qa-sub">5 to approve</div>
+          </div>
+          <div class="quick-action">
+            <div class="qa-icon">📄</div>
+            <div class="qa-label">Export Report</div>
+            <div class="qa-sub">PDF / Excel</div>
+          </div>
+          <div class="quick-action">
+            <div class="qa-icon">🔄</div>
+            <div class="qa-label">MOU Renewals</div>
+            <div class="qa-sub">3 expiring soon</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+</body>
+</html>
