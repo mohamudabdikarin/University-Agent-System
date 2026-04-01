@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
@@ -7,6 +7,7 @@ import { useDropzone } from 'react-dropzone';
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
 import LanguageToggle from '@/components/ui/LanguageToggle';
+import Tooltip from '@/components/ui/Tooltip';
 import {
   Building2, User, CheckCircle, Upload, ArrowRight,
   FileText, Loader2, ChevronLeft, Info,
@@ -20,6 +21,7 @@ interface RegisterForm {
   companyName: string;
   companyRegistrationNumber: string;
   email: string;
+  emailVerificationCode: string;
   password: string;
   confirmPassword: string;
   phone: string;
@@ -43,20 +45,40 @@ export default function RegisterPage() {
   const [mouFile, setMouFile] = useState<File | null>(null);
   const [certFile, setCertFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [sendingEmailCode, setSendingEmailCode] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [hasMounted, setHasMounted] = useState(false);
-
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
   const { register, handleSubmit, watch, trigger, formState: { errors } } = useForm<RegisterForm>({
     defaultValues: { agentVariant: 'company' },
   });
 
-  if (!hasMounted) return null;
-
   const watchedPassword = watch('password');
+
+  const sendRegisterEmailCode = async () => {
+    const emailValue = watch('email')?.trim();
+    if (!emailValue) {
+      toast.error(t('register.enterEmailFirst'));
+      return;
+    }
+
+    setSendingEmailCode(true);
+    try {
+      await api.post('/auth/register/email-code', { email: emailValue });
+      setCodeSent(true);
+      toast.success(t('register.codeSent'));
+    } catch (err: unknown) {
+      const msg: string =
+        typeof err === 'object' &&
+        err !== null &&
+        'response' in err &&
+        typeof (err as { response?: { data?: { message?: string } } }).response?.data?.message === 'string'
+          ? (err as { response?: { data?: { message?: string } } }).response?.data?.message || t('register.codeSendFailed')
+          : t('register.codeSendFailed');
+      toast.error(msg);
+    } finally {
+      setSendingEmailCode(false);
+    }
+  };
 
   // ── MOU Dropzone ──────────────────────────────────────────
   const mouDropzone = useDropzone({
@@ -79,8 +101,8 @@ export default function RegisterPage() {
     const validFields: Record<number, (keyof RegisterForm)[]> = {
       0: [],
       1: variant === 'company'
-        ? ['contactPersonName', 'companyName', 'email', 'password', 'confirmPassword', 'phone', 'country', 'mouExpiryDate']
-        : ['contactPersonName', 'email', 'password', 'confirmPassword', 'phone', 'country', 'mouExpiryDate'],
+        ? ['contactPersonName', 'companyName', 'email', 'emailVerificationCode', 'password', 'confirmPassword', 'phone', 'country', 'mouExpiryDate']
+        : ['contactPersonName', 'email', 'emailVerificationCode', 'password', 'confirmPassword', 'phone', 'country', 'mouExpiryDate'],
       2: [],
     };
     const valid = await trigger(validFields[step]);
@@ -201,6 +223,10 @@ export default function RegisterPage() {
                 <div className="text-center mb-8">
                   <h2 className="text-headline-md mb-2">{t('register.welcomeTitle')}</h2>
                   <p className="text-on-surface-variant">{t('register.welcomeSubtitle')}</p>
+                  <div className="mt-4 inline-flex flex-col items-center gap-1.5 px-4 py-2 rounded-ui bg-sapphire/5 border border-sapphire/20">
+                    <p className="text-label-md text-sapphire">{t('dashboard.mainAgentRole')}</p>
+                    <p className="text-[11px] text-on-surface-variant">{t('dashboard.mainAgentOnly')}</p>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -269,9 +295,30 @@ export default function RegisterPage() {
                       className="input-field-filled w-full"
                       placeholder="john@example.com"
                     />
+                    <div className="flex items-center gap-2">
+                      <input
+                        {...register('emailVerificationCode', { required: true, minLength: 6, maxLength: 6 })}
+                        className="input-field-filled w-full"
+                        placeholder={t('register.verificationCode')}
+                      />
+                      <button
+                        type="button"
+                        onClick={sendRegisterEmailCode}
+                        disabled={sendingEmailCode}
+                        className="btn-ghost px-4 py-2.5 whitespace-nowrap"
+                      >
+                        {sendingEmailCode ? <Loader2 size={14} className="animate-spin" /> : t('register.sendCode')}
+                      </button>
+                    </div>
+                    {codeSent && <p className="text-xs text-emerald-600">{t('register.codeSentHint')}</p>}
                   </div>
                   <div className="space-y-2">
-                    <label className="text-label-md font-semibold">{t('register.phone')}</label>
+                    <div className="flex items-center gap-1.5">
+                      <label className="text-label-md font-semibold">{t('register.phone')}</label>
+                      <Tooltip content={t('register.phoneInfo')}>
+                        <Info size={12} className="text-on-surface-variant/40 cursor-help" />
+                      </Tooltip>
+                    </div>
                     <input
                       {...register('phone', { required: true })}
                       className="input-field-filled w-full"
@@ -309,7 +356,12 @@ export default function RegisterPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-label-md font-semibold">{t('register.mouExpiry')}</label>
+                    <div className="flex items-center gap-1.5">
+                      <label className="text-label-md font-semibold">{t('register.mouExpiry')}</label>
+                      <Tooltip content={t('register.mouExpiryInfo')}>
+                        <Info size={12} className="text-on-surface-variant/40 cursor-help" />
+                      </Tooltip>
+                    </div>
                     <input
                       {...register('mouExpiryDate', { required: true })}
                       type="date"
@@ -326,7 +378,9 @@ export default function RegisterPage() {
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <p className="text-label-lg font-bold">{t('register.mouUpload')}</p>
-                    <Info size={14} className="text-on-surface-variant/40" />
+                    <Tooltip content={t('register.mouUploadInfo')}>
+                      <Info size={14} className="text-on-surface-variant/40 cursor-help" />
+                    </Tooltip>
                   </div>
                   <div
                     {...mouDropzone.getRootProps()}
@@ -354,7 +408,9 @@ export default function RegisterPage() {
                   <div className="space-y-3">
                     <div className="flex items-center gap-2">
                       <p className="text-label-lg font-bold">{t('register.certUpload')}</p>
-                      <Info size={14} className="text-on-surface-variant/40" />
+                      <Tooltip content={t('register.certUploadInfo')}>
+                        <Info size={14} className="text-on-surface-variant/40 cursor-help" />
+                      </Tooltip>
                     </div>
                     <div
                       {...certDropzone.getRootProps()}

@@ -43,14 +43,13 @@ exports.declareSubAgent = async (req, res, next) => {
 
     const normalizedIdentity = identityNumber.trim().toUpperCase();
     const duplicate = await SubAgent.findOne({
-      mainAgentId: mainAgent._id,
       identityNumber: normalizedIdentity,
       status: { $ne: SUB_AGENT_STATUSES.REMOVED },
     }).select('_id status');
     if (duplicate) {
       return res.status(409).json({
         success: false,
-        message: 'This identity number has already been declared under your agency.',
+        message: 'This identity number is already linked to another sub-agent record.',
       });
     }
 

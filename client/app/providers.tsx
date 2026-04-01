@@ -2,17 +2,22 @@
 import { Provider } from 'react-redux';
 import { store } from '@/store';
 import { useEffect } from 'react';
-import { getMe, setInitialized } from '@/store/authSlice';
+import { getMe, setInitialized, setToken } from '@/store/authSlice';
 import i18n from '@/lib/i18n';
+import api from '@/lib/api';
 
 function AuthInitializer({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    // Restore session on app boot if a token exists
-    if (typeof window !== 'undefined' && localStorage.getItem('uams_access_token')) {
-      store.dispatch(getMe());
-    } else {
-      store.dispatch(setInitialized()); // no token, mark initialized so redirect to login fires
-    }
+    const restoreSession = async () => {
+      try {
+        const { data } = await api.post('/auth/refresh');
+        store.dispatch(setToken(data.data.accessToken));
+        await store.dispatch(getMe());
+      } catch {
+        store.dispatch(setInitialized());
+      }
+    };
+    restoreSession();
   }, []);
 
   useEffect(() => {

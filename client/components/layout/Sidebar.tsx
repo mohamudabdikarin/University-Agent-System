@@ -7,7 +7,7 @@ import {
   LayoutDashboard, UserCheck, FileText, DollarSign,
   ShieldCheck, ChevronRight, Building2, UserCog, ClipboardList, X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface NavItem {
@@ -36,33 +36,19 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
   const { t } = useTranslation();
   const pathname = usePathname();
   const { user } = useAppSelector((state) => state.auth);
-  const [isDesktop, setIsDesktop] = useState(true); // Default to true to prevent flash
 
   const role = user?.role || '';
 
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(role));
 
-  // Detect desktop size
-  useEffect(() => {
-    const checkDesktop = () => {
-      setIsDesktop(window.innerWidth >= 1024);
-    };
-    
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
-
   // Close sidebar on route change (mobile)
   useEffect(() => {
-    if (!isDesktop) {
-      onClose();
-    }
-  }, [pathname, onClose, isDesktop]);
+    onClose();
+  }, [pathname, onClose]);
 
   // Prevent body scroll when mobile sidebar is open
   useEffect(() => {
-    if (isOpen && !isDesktop) {
+    if (isOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -70,7 +56,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isOpen, isDesktop]);
+  }, [isOpen]);
 
   return (
     <>
@@ -89,11 +75,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
       </AnimatePresence>
 
       {/* Sidebar */}
-      <motion.aside
-        initial={false}
-        animate={!isDesktop ? { x: isOpen ? 0 : '-100%' } : { x: 0 }}
-        transition={!isDesktop ? { type: 'spring', damping: 30, stiffness: 300 } : { duration: 0 }}
-        className="sidebar w-64 shrink-0 flex flex-col fixed inset-y-0 left-0 z-50 lg:z-auto"
+      <aside
+        className={`sidebar w-64 shrink-0 flex flex-col fixed inset-y-0 left-0 z-50 lg:z-auto transform transition-transform duration-300 ease-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
       >
         {/* Logo */}
         <div className="px-6 py-6 mb-2 flex items-center justify-between">
@@ -128,7 +111,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
           {visibleItems.map((item, idx) => {
             const isActive =
               pathname === item.href ||
-              (item.href !== '/dashboard' && pathname?.startsWith(item.href));
+              (item.href !== '/dashboard' &&
+                pathname?.startsWith(item.href + '/') &&
+                !visibleItems.some(
+                  (other) =>
+                    other.href !== item.href &&
+                    pathname.startsWith(other.href) &&
+                    other.href.length > item.href.length
+                ));
             const Icon = item.icon;
             const prevItem = visibleItems[idx - 1];
 
@@ -192,7 +182,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
             </div>
           </div>
         </motion.div>
-      </motion.aside>
+      </aside>
     </>
   );
 }

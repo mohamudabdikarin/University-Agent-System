@@ -1,16 +1,22 @@
 const nodemailer = require('nodemailer');
 
-// ─── Transport ───────────────────────────────────────────────
+const escapeHtml = (value = '') =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const createTransport = () =>
   nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: false, // TLS via STARTTLS
+    secure: process.env.SMTP_SECURE === 'true' || process.env.SMTP_PORT === '465',
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
-    tls: { rejectUnauthorized: false },
   });
 
 const FROM = `"${process.env.SMTP_FROM_NAME || 'UAMS System'}" <${process.env.SMTP_FROM_EMAIL}>`;
@@ -59,18 +65,18 @@ const baseEmailTemplate = (content) => `
  * Welcome email sent to a newly approved Main Agent
  */
 const sendMainAgentWelcomeEmail = async ({ to, agentName, email, tempPassword, tier }) => {
-  const tierBadge = `<span class="gold-badge">${tier}</span>`;
+  const tierBadge = `<span class="gold-badge">${escapeHtml(tier)}</span>`;
   const content = `
-    <p>Dear <strong>${agentName}</strong>,</p>
+    <p>Dear <strong>${escapeHtml(agentName)}</strong>,</p>
     <p>Your application to join the UAMS Agent Network has been <strong>approved</strong>. Welcome aboard! ${tierBadge}</p>
     <p>Below are your system login credentials. Please change your password upon first login.</p>
     <div class="credential-box">
       <div class="label">Email / Username</div>
-      <div class="value">${email}</div>
+      <div class="value">${escapeHtml(email)}</div>
     </div>
     <div class="credential-box">
       <div class="label">Temporary Password</div>
-      <div class="value">${tempPassword}</div>
+      <div class="value">${escapeHtml(tempPassword)}</div>
     </div>
     <a href="${process.env.CLIENT_URL}/login" class="btn">Login to UAMS Portal →</a>
     <p style="font-size:13px; color:#64748b;">Your MOU is now active. You can begin submitting student applications and declaring sub-agents from your dashboard.</p>
@@ -89,16 +95,16 @@ const sendMainAgentWelcomeEmail = async ({ to, agentName, email, tempPassword, t
  */
 const sendSubAgentWelcomeEmail = async ({ to, agentName, email, tempPassword, mainAgentName }) => {
   const content = `
-    <p>Dear <strong>${agentName}</strong>,</p>
-    <p>You have been declared as a Sub-Agent under <strong>${mainAgentName}</strong> and your account has been approved by the UAMS Administration.</p>
+    <p>Dear <strong>${escapeHtml(agentName)}</strong>,</p>
+    <p>You have been declared as a Sub-Agent under <strong>${escapeHtml(mainAgentName)}</strong> and your account has been approved by the UAMS Administration.</p>
     <p>Below are your login credentials:</p>
     <div class="credential-box">
       <div class="label">Email / Username</div>
-      <div class="value">${email}</div>
+      <div class="value">${escapeHtml(email)}</div>
     </div>
     <div class="credential-box">
       <div class="label">Temporary Password</div>
-      <div class="value">${tempPassword}</div>
+      <div class="value">${escapeHtml(tempPassword)}</div>
     </div>
     <a href="${process.env.CLIENT_URL}/login" class="btn">Login to UAMS Portal →</a>
     <p style="font-size:13px; color:#64748b;">As a Sub-Agent, you can submit student applications through your dashboard. All commissions are managed by your Main Agent.</p>
@@ -117,8 +123,8 @@ const sendSubAgentWelcomeEmail = async ({ to, agentName, email, tempPassword, ma
  */
 const sendMOUExpiryAlert = async ({ to, agentName, mouExpiryDate, daysRemaining }) => {
   const content = `
-    <p>Dear <strong>${agentName}</strong>,</p>
-    <p>This is an automated reminder that your Memorandum of Understanding (MOU) with UAMS will expire in <strong>${daysRemaining} days</strong>.</p>
+    <p>Dear <strong>${escapeHtml(agentName)}</strong>,</p>
+    <p>This is an automated reminder that your Memorandum of Understanding (MOU) with UAMS will expire in <strong>${escapeHtml(daysRemaining)} days</strong>.</p>
     <div class="credential-box">
       <div class="label">MOU Expiry Date</div>
       <div class="value">${new Date(mouExpiryDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
@@ -153,10 +159,10 @@ const sendApplicationStatusEmail = async ({ to, studentName, applicationId, newS
   };
   const content = `
     <p>Dear Agent,</p>
-    <p>The application for student <strong>${studentName}</strong> (Ref: <code>${applicationId}</code>) has been updated.</p>
+    <p>The application for student <strong>${escapeHtml(studentName)}</strong> (Ref: <code>${escapeHtml(applicationId)}</code>) has been updated.</p>
     <div class="credential-box">
       <div class="label">New Status</div>
-      <div class="value">${statusLabels[newStatus] || newStatus}</div>
+      <div class="value">${escapeHtml(statusLabels[newStatus] || newStatus)}</div>
     </div>
     <a href="${process.env.CLIENT_URL}/applications/${applicationId}" class="btn">View Application →</a>
   `;
@@ -169,9 +175,40 @@ const sendApplicationStatusEmail = async ({ to, studentName, applicationId, newS
   });
 };
 
+const sendVerificationCodeEmail = async ({ to, code, purpose }) => {
+  const purposeCopy = purpose === 'register'
+    ? {
+      subject: 'UAMS Registration Verification Code',
+      intro: 'Use the following verification code to complete your UAMS registration.',
+    }
+    : {
+      subject: 'UAMS Password Reset Verification Code',
+      intro: 'Use the following verification code to reset your UAMS password.',
+    };
+
+  const content = `
+    <p>Dear User,</p>
+    <p>${purposeCopy.intro}</p>
+    <div class="credential-box">
+      <div class="label">Verification Code</div>
+      <div class="value">${escapeHtml(code)}</div>
+    </div>
+    <p style="font-size:13px; color:#64748b;">This code will expire in 10 minutes. If you did not request this, you can ignore this email.</p>
+  `;
+
+  const transporter = createTransport();
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: purposeCopy.subject,
+    html: baseEmailTemplate(content),
+  });
+};
+
 module.exports = {
   sendMainAgentWelcomeEmail,
   sendSubAgentWelcomeEmail,
   sendMOUExpiryAlert,
   sendApplicationStatusEmail,
+  sendVerificationCodeEmail,
 };

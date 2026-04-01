@@ -48,7 +48,11 @@ export default function AgentsPage() {
     }
   }, [filters]);
 
-  useEffect(() => { fetchAgents(); }, [fetchAgents]);
+  useEffect(() => { 
+    if (user) {
+      fetchAgents(); 
+    }
+  }, [fetchAgents, user]);
 
   return (
     <AppShell>
@@ -58,7 +62,7 @@ export default function AgentsPage() {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="flex items-center justify-between"
+          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <p className="text-label-md text-on-surface-variant uppercase tracking-widest mb-1">{t('nav.agents')}</p>
@@ -69,7 +73,7 @@ export default function AgentsPage() {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
-              <Link href="/agents/declare" className="btn-action">
+              <Link href="/agents/declare" className="btn-action w-full sm:w-auto justify-center">
                 <Plus size={16} /> {t('agents.declare')}
               </Link>
             </motion.div>
@@ -91,14 +95,14 @@ export default function AgentsPage() {
                 placeholder={t('common.search')}
                 value={filters.search}
                 onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value, page: 1 }))}
-                className="input-field-filled pl-10 w-full"
+                className="input-field-filled !pl-10 w-full"
               />
             </div>
 
             <select
               value={filters.status}
               onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value, page: 1 }))}
-              className="input-field-filled w-full sm:w-40 cursor-pointer"
+              className="input-field-filled w-full sm:w-48 cursor-pointer"
             >
               <option value="">{t('common.allStatus')}</option>
               {['pendingReview', 'pendingDocuments', 'active', 'suspended', 'mouExpired', 'terminated'].map((s) => (
@@ -109,7 +113,7 @@ export default function AgentsPage() {
             <select
               value={filters.tier}
               onChange={(e) => setFilters((f) => ({ ...f, tier: e.target.value, page: 1 }))}
-              className="input-field-filled w-full sm:w-32 cursor-pointer"
+              className="input-field-filled w-full sm:w-44 cursor-pointer"
             >
               <option value="">{t('dashboard.filterByTier')}</option>
               {['bronze', 'silver', 'gold'].map((t_) => (
@@ -120,7 +124,7 @@ export default function AgentsPage() {
             <select
               value={filters.country}
               onChange={(e) => setFilters((f) => ({ ...f, country: e.target.value, page: 1 }))}
-              className="input-field-filled w-full sm:w-40 cursor-pointer"
+              className="input-field-filled w-full sm:w-48 cursor-pointer"
             >
               <option value="">{t('dashboard.filterByCountry')}</option>
             </select>

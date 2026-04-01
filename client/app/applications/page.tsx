@@ -3,12 +3,14 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import AppShell from '@/components/layout/AppShell';
 import api from '@/lib/api';
+import { useAppSelector } from '@/hooks/useRedux';
 import Link from 'next/link';
 import { Plus, Search, ChevronRight } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 export default function ApplicationsPage() {
   const { t } = useTranslation();
+  const { user } = useAppSelector((state) => state.auth);
   const [applications, setApplications] = useState<Array<{
     _id: string;
     referenceNumber: string;
@@ -35,7 +37,11 @@ export default function ApplicationsPage() {
     } finally { setLoading(false); }
   }, [search, statusFilter]);
 
-  useEffect(() => { fetchApplications(); }, [fetchApplications]);
+  useEffect(() => { 
+    if (user) {
+      fetchApplications(); 
+    }
+  }, [fetchApplications, user]);
 
   const statuses = [
     'submitted',
@@ -51,12 +57,12 @@ export default function ApplicationsPage() {
   return (
     <AppShell>
       <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-label-md text-on-surface-variant uppercase tracking-widest mb-1">{t('nav.applications')}</p>
             <h1 className="text-headline-md">{t('applications.title')}</h1>
           </div>
-          <Link href="/applications/new" className="btn-action">
+          <Link href="/applications/new" className="btn-action w-full sm:w-auto justify-center">
             <Plus size={16} /> {t('applications.new')}
           </Link>
         </div>
@@ -70,13 +76,13 @@ export default function ApplicationsPage() {
                 placeholder={t('common.search')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="input-field-filled pl-10 w-full"
+                className="input-field-filled !pl-10 w-full"
               />
             </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="input-field-filled w-full sm:w-40 cursor-pointer"
+              className="input-field-filled w-full sm:w-48 cursor-pointer"
             >
               <option value="">{t('common.allStatus')}</option>
               {statuses.map((s) => (

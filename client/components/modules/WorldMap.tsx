@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
+import { useTranslation } from 'react-i18next';
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
@@ -36,6 +37,7 @@ const COUNTRY_COORDS: Record<string, [number, number]> = {
 };
 
 export default function WorldMap({ geoData }: { geoData: GeoPoint[] }) {
+  const { t } = useTranslation();
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
 
@@ -118,9 +120,9 @@ export default function WorldMap({ geoData }: { geoData: GeoPoint[] }) {
           .setHTML(`
             <div style="font-family: Plus Jakarta Sans, sans-serif; padding: 8px; min-width: 160px;">
               <p style="font-weight: 700; color: #0b1c30; margin-bottom: 6px;">${props.country}</p>
-              <p style="font-size: 12px; color: #45464d;"><strong>${props.agentCount}</strong> active agents</p>
-              <p style="font-size: 12px; color: #45464d;">Conversion: <strong>${props.conversionRate}%</strong></p>
-              ${props.totalCommission ? `<p style="font-size: 12px; color: #2563eb;">Commission: <strong>$${props.totalCommission.toLocaleString()}</strong></p>` : ''}
+              <p style="font-size: 12px; color: #45464d;"><strong>${props.agentCount}</strong> ${t('dashboard.activeAgents')}</p>
+              <p style="font-size: 12px; color: #45464d;">${t('dashboard.conversionRate')}: <strong>${props.conversionRate}%</strong></p>
+              ${props.totalCommission ? `<p style="font-size: 12px; color: #2563eb;">${t('commissions.amount')}: <strong>$${props.totalCommission.toLocaleString()}</strong></p>` : ''}
             </div>
           `)
           .addTo(map.current);
@@ -140,7 +142,7 @@ export default function WorldMap({ geoData }: { geoData: GeoPoint[] }) {
         map.current = null;
       }
     };
-  }, [geoData]);
+  }, [geoData, t]);
 
   return (
     <div ref={mapContainer} className="w-full h-full" style={{ minHeight: '340px' }}>

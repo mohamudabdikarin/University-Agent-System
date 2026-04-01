@@ -11,7 +11,7 @@
 
 require('dotenv').config({ path: '../.env' });
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 // ─── Load Models ─────────────────────────────────────────────
 const User = require('../models/User');
@@ -19,7 +19,19 @@ const MainAgent = require('../models/MainAgent');
 const SubAgent = require('../models/SubAgent');
 const { ROLES, AGENT_TIERS, AGENT_STATUSES, SUB_AGENT_STATUSES } = require('../config/constants');
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/uams';
+const MONGO_URI = process.env.MONGO_URI;
+
+if (!MONGO_URI) {
+  throw new Error('MONGO_URI must be configured.');
+}
+
+const generatedPasswords = [];
+const getSecret = (key) => {
+  if (process.env[key]) return process.env[key];
+  const generated = crypto.randomBytes(18).toString('base64url');
+  generatedPasswords.push({ key, value: generated });
+  return generated;
+};
 
 async function seed() {
   console.log('\n🌱  UAMS Seed Script Starting...\n');
@@ -27,60 +39,64 @@ async function seed() {
   console.log('✅  MongoDB connected');
 
   // ── 0. Super Admin (Platform Owner) ──────────────────────
-  const superAdminEmail = 'superadmin@uams.system';
+  const superAdminEmail = process.env.SEED_SUPER_ADMIN_EMAIL || 'superadmin@uams.system';
+  const superAdminPassword = getSecret('SEED_SUPER_ADMIN_PASSWORD');
   let superAdminUser = await User.findOne({ email: superAdminEmail });
   if (!superAdminUser) {
     superAdminUser = await User.create({
       email: superAdminEmail,
-      passwordHash: 'SuperAdmin@UAMS2024!',
+      passwordHash: superAdminPassword,
       role: ROLES.SUPER_ADMIN,
       isActive: true,
       mustChangePassword: false,
     });
-    console.log(`✅  Super Admin:    ${superAdminEmail}  /  SuperAdmin@UAMS2024!`);
+    console.log(`✅  Super Admin:    ${superAdminEmail}  /  ${superAdminPassword}`);
   } else {
     console.log(`⚠️   Super Admin already exists: ${superAdminEmail}`);
   }
 
   // ── 1. University Admin ───────────────────────────────────
-  const adminEmail = 'admin@uams.edu';
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@uams.edu';
+  const adminPassword = getSecret('SEED_ADMIN_PASSWORD');
   let adminUser = await User.findOne({ email: adminEmail });
   if (!adminUser) {
     adminUser = await User.create({
       email: adminEmail,
-      passwordHash: 'Admin@UAMS2024!',
+      passwordHash: adminPassword,
       role: ROLES.UNIVERSITY_ADMIN,
       isActive: true,
       mustChangePassword: false,
     });
-    console.log(`✅  Admin created:  ${adminEmail}  /  Admin@UAMS2024!`);
+    console.log(`✅  Admin created:  ${adminEmail}  /  ${adminPassword}`);
   } else {
     console.log(`⚠️   Admin already exists: ${adminEmail}`);
   }
 
   // ── 2. Finance Staff ──────────────────────────────────────
-  const financeEmail = 'finance@uams.edu';
+  const financeEmail = process.env.SEED_FINANCE_EMAIL || 'finance@uams.edu';
+  const financePassword = getSecret('SEED_FINANCE_PASSWORD');
   let financeUser = await User.findOne({ email: financeEmail });
   if (!financeUser) {
     financeUser = await User.create({
       email: financeEmail,
-      passwordHash: 'Finance@UAMS2024!',
+      passwordHash: financePassword,
       role: ROLES.FINANCE_STAFF,
       isActive: true,
       mustChangePassword: false,
     });
-    console.log(`✅  Finance Staff:  ${financeEmail}  /  Finance@UAMS2024!`);
+    console.log(`✅  Finance Staff:  ${financeEmail}  /  ${financePassword}`);
   } else {
     console.log(`⚠️   Finance user already exists: ${financeEmail}`);
   }
 
   // ── 3. Demo Main Agent (Gold, Active) ─────────────────────
-  const mainAgentEmail = 'goldagency@demo.com';
+  const mainAgentEmail = process.env.SEED_MAIN_AGENT_EMAIL || 'goldagency@demo.com';
+  const mainAgentPassword = getSecret('SEED_MAIN_AGENT_PASSWORD');
   let mainAgentUser = await User.findOne({ email: mainAgentEmail });
   if (!mainAgentUser) {
     mainAgentUser = await User.create({
       email: mainAgentEmail,
-      passwordHash: 'Agent@UAMS2024!',
+      passwordHash: mainAgentPassword,
       role: ROLES.MAIN_AGENT,
       isActive: true,
       mustChangePassword: false,
@@ -115,12 +131,13 @@ async function seed() {
     await mainAgentUser.save();
 
     // ── 4. Demo Sub-Agent ───────────────────────────────────
-    const subAgentEmail = 'subagent@demo.com';
+    const subAgentEmail = process.env.SEED_SUB_AGENT_EMAIL || 'subagent@demo.com';
+    const subAgentPassword = getSecret('SEED_SUB_AGENT_PASSWORD');
     let subAgentUser = await User.findOne({ email: subAgentEmail });
     if (!subAgentUser) {
       subAgentUser = await User.create({
         email: subAgentEmail,
-        passwordHash: 'SubAgent@UAMS2024!',
+        passwordHash: subAgentPassword,
         role: ROLES.SUB_AGENT,
         isActive: true,
         mustChangePassword: false,
@@ -143,10 +160,10 @@ async function seed() {
       subAgentUser.subAgentRef = subAgent._id;
       await subAgentUser.save();
 
-      console.log(`✅  Sub-Agent:      ${subAgentEmail}  /  SubAgent@UAMS2024!`);
+      console.log(`✅  Sub-Agent:      ${subAgentEmail}  /  ${subAgentPassword}`);
     }
 
-    console.log(`✅  Main Agent:     ${mainAgentEmail}  /  Agent@UAMS2024!`);
+    console.log(`✅  Main Agent:     ${mainAgentEmail}  /  ${mainAgentPassword}`);
   } else {
     console.log(`⚠️   Demo main agent already exists: ${mainAgentEmail}`);
   }
@@ -155,11 +172,18 @@ async function seed() {
   console.log('🏛️  UAMS Seed Complete! Login credentials:\n');
   console.log('  Role              Email                          Password');
   console.log('  ──────────────   ─────────────────────────────  ───────────────────────');
-  console.log('  Super Admin       superadmin@uams.system         SuperAdmin@UAMS2024!');
-  console.log('  University Admin  admin@uams.edu                 Admin@UAMS2024!');
-  console.log('  Finance Staff     finance@uams.edu               Finance@UAMS2024!');
-  console.log('  Main Agent        goldagency@demo.com            Agent@UAMS2024!');
-  console.log('  Sub-Agent         subagent@demo.com              SubAgent@UAMS2024!');
+  console.log(`  Super Admin       ${superAdminEmail}`);
+  console.log(`  University Admin  ${adminEmail}`);
+  console.log(`  Finance Staff     ${financeEmail}`);
+  console.log(`  Main Agent        ${mainAgentEmail}`);
+  console.log(`  Sub-Agent         ${process.env.SEED_SUB_AGENT_EMAIL || 'subagent@demo.com'}`);
+  if (generatedPasswords.length > 0) {
+    console.log('─────────────────────────────────────────────────────────────────────');
+    console.log('Generated passwords used (store securely):');
+    generatedPasswords.forEach(({ key, value }) => {
+      console.log(`  ${key}: ${value}`);
+    });
+  }
   console.log('─────────────────────────────────────────────────────────────────────\n');
 
   await mongoose.disconnect();

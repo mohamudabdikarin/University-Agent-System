@@ -49,7 +49,11 @@ export default function CommissionsPage() {
     } finally { setLoading(false); }
   }, [statusFilter]);
 
-  useEffect(() => { fetchCommissions(); }, [fetchCommissions]);
+  useEffect(() => { 
+    if (user) {
+      fetchCommissions(); 
+    }
+  }, [fetchCommissions, user]);
 
   const { getRootProps, getInputProps } = useDropzone({
     accept: { 'application/pdf': ['.pdf'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'] },
@@ -85,7 +89,7 @@ export default function CommissionsPage() {
   return (
     <AppShell>
       <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-label-md text-on-surface-variant uppercase tracking-widest mb-1">{t('nav.finance')}</p>
             <h1 className="text-headline-md">{t('commissions.title')}</h1>

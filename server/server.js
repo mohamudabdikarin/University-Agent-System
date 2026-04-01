@@ -5,6 +5,13 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
+const {
+  getAllowedOrigins,
+  getApiPrefix,
+  isOriginAllowed,
+  sanitizeRequestPayload,
+} = require('./utils/security');
 
 const connectDB = require('./config/db');
 
@@ -19,6 +26,9 @@ const superAdminRoutes = require('./routes/superAdmin.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const allowedOrigins = getAllowedOrigins();
+const configuredApiPrefix = getApiPrefix();
+const apiPrefixes = [...new Set([configuredApiPrefix, '/api', '/v1'])];
 
 // ─── Connect Database ────────────────────────────────────────
 connectDB();
@@ -26,13 +36,20 @@ connectDB();
 // ─── Security Middleware ─────────────────────────────────────
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false,
+  referrerPolicy: { policy: 'no-referrer' },
 }));
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    if (isOriginAllowed(origin, allowedOrigins)) return callback(null, true);
+    return callback(Object.assign(new Error(`CORS policy blocked this origin: ${origin}`), { status: 403 }));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
 }));
 
 // ─── Rate Limiting ───────────────────────────────────────────
@@ -48,6 +65,9 @@ const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
   message: { success: false, message: 'Too many authentication attempts.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
 });
 
 app.use(globalLimiter);
@@ -56,29 +76,38 @@ app.use(globalLimiter);
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
+app.use(sanitizeRequestPayload);
+
+if (process.env.TRUST_PROXY === 'true') {
+  app.set('trust proxy', 1);
+}
 
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-// ─── Health Check ────────────────────────────────────────────
-app.get('/api/health', (req, res) => {
-  res.json({
-    success: true,
-    message: 'UAMS API is running',
-    timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV,
+apiPrefixes.forEach((prefix) => {
+  app.get(`${prefix}/health`, (req, res) => {
+    res.json({
+      success: true,
+      message: 'UAMS API is running',
+      timestamp: new Date().toISOString(),
+      environment: process.env.NODE_ENV,
+      prefix,
+    });
   });
 });
 
-// ─── API Routes ──────────────────────────────────────────────
-app.use('/api/auth',          authLimiter, authRoutes);
-app.use('/api/agents/main',   mainAgentRoutes);
-app.use('/api/agents/sub',    subAgentRoutes);
-app.use('/api/applications',  applicationRoutes);
-app.use('/api/commissions',   commissionRoutes);
-app.use('/api/dashboard',     dashboardRoutes);
-app.use('/api/super-admin',   superAdminRoutes);  // ← Super Admin only
+apiPrefixes.forEach((prefix) => {
+  app.use(`${prefix}/auth`, authLimiter, authRoutes);
+  app.use(`${prefix}/agents/main`, mainAgentRoutes);
+  app.use(`${prefix}/agents/sub`, subAgentRoutes);
+  app.use(`${prefix}/applications`, applicationRoutes);
+  app.use(`${prefix}/commissions`, commissionRoutes);
+  app.use(`${prefix}/dashboard`, dashboardRoutes);
+  app.use(`${prefix}/super-admin`, superAdminRoutes);
+});
 
 // ─── 404 Handler ─────────────────────────────────────────────
 app.use('*', (req, res) => {
@@ -87,7 +116,7 @@ app.use('*', (req, res) => {
 
 // ─── Global Error Handler ────────────────────────────────────
 app.use((err, req, res, next) => {
-  console.error('[ERROR]', err.stack);
+  console.error('[ERROR]', err.message);
 
   if (err.name === 'ValidationError') {
     const errors = Object.values(err.errors).map((e) => e.message);
@@ -111,9 +140,15 @@ app.use((err, req, res, next) => {
     return res.status(401).json({ success: false, message: 'Token expired' });
   }
 
-  res.status(err.status || 500).json({
+  const statusCode = err.status || 500;
+  const errorMessage =
+    statusCode >= 500 && process.env.NODE_ENV === 'production'
+      ? 'Internal server error'
+      : err.message || 'Internal server error';
+
+  res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal server error',
+    message: errorMessage,
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 });

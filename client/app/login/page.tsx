@@ -218,6 +218,11 @@ export default function LoginPage() {
               {errors.password && (
                 <p className="text-label-md text-red-500 mt-1">{errors.password.message}</p>
               )}
+              <div className="text-right pt-1">
+                <Link href="/forgot-password" className="text-label-md text-sapphire hover:underline">
+                  {t('auth.forgotPassword')}
+                </Link>
+              </div>
             </div>
 
             {/* Server error */}

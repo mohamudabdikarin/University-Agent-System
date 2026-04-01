@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import AppShell from '@/components/layout/AppShell';
 import api from '@/lib/api';
+import { useAppSelector } from '@/hooks/useRedux';
 import toast from 'react-hot-toast';
 import { ClipboardList, Search, ArrowRight, ShieldAlert, User } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -29,6 +30,7 @@ const ACTION_COLORS: Record<string, string> = {
 
 export default function AuditLogPage() {
   const { t } = useTranslation();
+  const { user } = useAppSelector((state) => state.auth);
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -43,9 +45,13 @@ export default function AuditLogPage() {
     } catch {
       toast.error(t('superAdmin.actionFailed'));
     } finally { setLoading(false); }
-  }, []);
+  }, [t]);
 
-  useEffect(() => { fetchAudit(); }, [fetchAudit]);
+  useEffect(() => { 
+    if (user) {
+      fetchAudit(); 
+    }
+  }, [fetchAudit, user]);
 
   const filtered = entries.filter((e) =>
     !search ||
@@ -60,7 +66,7 @@ export default function AuditLogPage() {
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-label-md text-on-surface-variant uppercase tracking-widest mb-1 flex items-center gap-1.5">
               <ShieldAlert size={12} className="text-champagne" /> {t('superAdmin.superAdmin')}
@@ -69,7 +75,7 @@ export default function AuditLogPage() {
               <ClipboardList size={22} /> {t('superAdmin.titleAudit')}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full sm:w-auto items-center justify-between gap-2">
             <span className="text-label-md text-on-surface-variant">{t('superAdmin.totalEvents', { count: total })}</span>
             <button onClick={fetchAudit} className="btn-secondary text-sm">{t('superAdmin.refresh')}</button>
           </div>
@@ -85,7 +91,7 @@ export default function AuditLogPage() {
                 placeholder={t('superAdmin.searchAudit')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="input-field-filled pl-10 w-full"
+                className="input-field-filled !pl-10 w-full"
               />
             </div>
             <span className="text-label-md text-on-surface-variant whitespace-nowrap">
@@ -96,6 +102,7 @@ export default function AuditLogPage() {
 
         {/* Audit entries */}
         <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
@@ -162,6 +169,7 @@ export default function AuditLogPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </AppShell>

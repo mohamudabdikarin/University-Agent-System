@@ -8,7 +8,11 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/uams';
+const MONGO_URI = process.env.MONGO_URI;
+
+if (!MONGO_URI) {
+  throw new Error('MONGO_URI must be configured.');
+}
 
 async function testLogin() {
   console.log('\n🔍 Testing Login Credentials...\n');
@@ -16,12 +20,12 @@ async function testLogin() {
   console.log('✅ MongoDB connected\n');
 
   const testCredentials = [
-    { email: 'superadmin@uams.system', password: 'SuperAdmin@UAMS2024!' },
-    { email: 'admin@uams.edu', password: 'Admin@UAMS2024!' },
-    { email: 'finance@uams.edu', password: 'Finance@UAMS2024!' },
-    { email: 'goldagency@demo.com', password: 'Agent@UAMS2024!' },
-    { email: 'subagent@demo.com', password: 'SubAgent@UAMS2024!' },
-  ];
+    { email: process.env.SEED_SUPER_ADMIN_EMAIL, password: process.env.SEED_SUPER_ADMIN_PASSWORD },
+    { email: process.env.SEED_ADMIN_EMAIL, password: process.env.SEED_ADMIN_PASSWORD },
+    { email: process.env.SEED_FINANCE_EMAIL, password: process.env.SEED_FINANCE_PASSWORD },
+    { email: process.env.SEED_MAIN_AGENT_EMAIL, password: process.env.SEED_MAIN_AGENT_PASSWORD },
+    { email: process.env.SEED_SUB_AGENT_EMAIL, password: process.env.SEED_SUB_AGENT_PASSWORD },
+  ].filter((cred) => cred.email && cred.password);
 
   for (const cred of testCredentials) {
     const user = await User.findOne({ email: cred.email.toLowerCase() }).select('+passwordHash');

@@ -1,27 +1,32 @@
 'use client';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAppSelector } from '@/hooks/useRedux';
+import { useAppDispatch, useAppSelector } from '@/hooks/useRedux';
 import api from '@/lib/api';
+import { setPreferredLanguage } from '@/store/authSlice';
 
 export default function LanguageToggle() {
   const { i18n } = useTranslation();
+  const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
-  const isEN = i18n.resolvedLanguage !== 'zh-CN';
+  const currentLanguage = i18n.resolvedLanguage || i18n.language || 'en';
+  const normalizedCurrentLanguage = currentLanguage.startsWith('zh') ? 'zh-CN' : 'en';
+  const isEN = normalizedCurrentLanguage === 'en';
 
   useEffect(() => {
     if (!user?.preferredLanguage) return;
-    if (user.preferredLanguage !== i18n.resolvedLanguage) {
+    if (user.preferredLanguage !== normalizedCurrentLanguage) {
       i18n.changeLanguage(user.preferredLanguage);
       if (typeof window !== 'undefined') {
         localStorage.setItem('uams_lang', user.preferredLanguage);
       }
     }
-  }, [user?.preferredLanguage, i18n]);
+  }, [user?.preferredLanguage, normalizedCurrentLanguage, i18n]);
 
   const toggle = async (lang: 'en' | 'zh-CN') => {
-    if (i18n.resolvedLanguage === lang) return;
+    if (normalizedCurrentLanguage === lang) return;
     i18n.changeLanguage(lang);
+    dispatch(setPreferredLanguage(lang));
     if (typeof window !== 'undefined') {
       localStorage.setItem('uams_lang', lang);
     }
@@ -34,7 +39,7 @@ export default function LanguageToggle() {
 
   return (
     <div
-      className="flex items-center gap-0.5 p-1 rounded-pill"
+      className="flex items-center gap-0.5 p-1 rounded-pill relative z-10 pointer-events-auto"
       style={{
         background: 'rgba(211, 228, 254, 0.15)',
         backdropFilter: 'blur(8px)',
@@ -44,6 +49,7 @@ export default function LanguageToggle() {
       aria-label="Language selector"
     >
       <button
+        type="button"
         onClick={() => toggle('en')}
         className={`px-3 py-1 rounded-pill text-label-sm font-bold transition-all duration-200 ${
           isEN
@@ -55,6 +61,7 @@ export default function LanguageToggle() {
         EN
       </button>
       <button
+        type="button"
         onClick={() => toggle('zh-CN')}
         className={`px-3 py-1 rounded-pill text-label-sm font-bold transition-all duration-200 ${
           !isEN

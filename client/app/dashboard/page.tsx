@@ -108,7 +108,11 @@ export default function DashboardPage() {
     }
   }, []);
 
-  useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
+  useEffect(() => { 
+    if (user) {
+      fetchDashboard(); 
+    }
+  }, [fetchDashboard, user]);
 
   return (
     <AppShell>
@@ -208,7 +212,7 @@ export default function DashboardPage() {
             icon={TrendingUp}
             label={t('dashboard.enrolled')}
             value={kpis?.enrolledApplications ?? 0}
-            sub={`${kpis?.conversionRate ?? 0}% conversion`}
+            sub={`${kpis?.conversionRate ?? 0}% ${t('dashboard.conversionRate')}`}
             color="green"
             loading={loading}
             delay={isAdmin ? 0.4 : 0.25}

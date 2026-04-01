@@ -3,6 +3,15 @@ const MainAgent = require('../models/MainAgent');
 const SubAgent = require('../models/SubAgent');
 const { ROLES } = require('../config/constants');
 
+const emailRegex = /^\S+@\S+\.\S+$/;
+const isStrongPassword = (value) =>
+  typeof value === 'string' &&
+  value.length >= 12 &&
+  /[A-Z]/.test(value) &&
+  /[a-z]/.test(value) &&
+  /[0-9]/.test(value) &&
+  /[^A-Za-z0-9]/.test(value);
+
 // ─── GET /api/super-admin/users ────────────────────────────────
 // List all internal users (admins + finance staff)
 exports.listAdminUsers = async (req, res, next) => {
@@ -32,6 +41,16 @@ exports.createAdminUser = async (req, res, next) => {
       });
     }
 
+    if (!emailRegex.test(String(email || '').trim())) {
+      return res.status(400).json({ success: false, message: 'Invalid email address.' });
+    }
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 12 characters and include upper, lower, number, and symbol.',
+      });
+    }
+
     const existing = await User.findOne({ email: email.toLowerCase() });
     if (existing) {
       return res.status(409).json({ success: false, message: 'A user with this email already exists.' });
@@ -53,11 +72,62 @@ exports.createAdminUser = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+exports.updateAdminUser = async (req, res, next) => {
+  try {
+    const { email, role } = req.body;
+    const allowedRoles = [ROLES.UNIVERSITY_ADMIN, ROLES.FINANCE_STAFF];
+
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+
+    if (user.role === ROLES.SUPER_ADMIN) {
+      return res.status(403).json({ success: false, message: 'Cannot edit a Super Admin account.' });
+    }
+
+    if (!email && !role) {
+      return res.status(400).json({ success: false, message: 'Nothing to update.' });
+    }
+
+    if (role) {
+      if (!allowedRoles.includes(role)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid role. Can only assign: [${allowedRoles.join(', ')}]`,
+        });
+      }
+      user.role = role;
+    }
+
+    if (email) {
+      const normalizedEmail = email.toLowerCase();
+      if (!emailRegex.test(normalizedEmail)) {
+        return res.status(400).json({ success: false, message: 'Invalid email address.' });
+      }
+      const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } });
+      if (existing) {
+        return res.status(409).json({ success: false, message: 'A user with this email already exists.' });
+      }
+      user.email = normalizedEmail;
+    }
+
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'User updated successfully.',
+      data: { _id: user._id, email: user.email, role: user.role, isActive: user.isActive },
+    });
+  } catch (err) { next(err); }
+};
+
 // ─── PATCH /api/super-admin/users/:id/status ───────────────────
 // Activate or suspend an internal user (cannot affect Super Admin accounts)
 exports.updateAdminUserStatus = async (req, res, next) => {
   try {
     const { isActive } = req.body;
+    if (typeof isActive !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'isActive must be boolean.' });
+    }
     const user = await User.findById(req.params.id);
 
     if (!user) return res.status(404).json({ success: false, message: 'User not found.' });

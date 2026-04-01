@@ -4,6 +4,7 @@ const MainAgent = require('../models/MainAgent');
 const SubAgent = require('../models/SubAgent');
 const { APPLICATION_STATUSES, APPLICATION_STATUS_TRANSITIONS, ROLES, COMMISSION_STATUSES } = require('../config/constants');
 const { sendApplicationStatusEmail } = require('../utils/email');
+const { escapeRegex, parsePositiveInt, isValidObjectId } = require('../utils/security');
 
 const BASE_ENROLLMENT_FEE_USD = 5000; // Configurable base used for commission calculation
 
@@ -32,6 +33,8 @@ exports.createApplication = async (req, res, next) => {
       }
       mainAgentId = subAgent.mainAgentId.toString();
       req.body.subAgentId = subAgent._id.toString();
+    } else if (mainAgentId && !isValidObjectId(mainAgentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid mainAgentId.' });
     }
 
     if (!student?.passportNumber || !programName || !intakeDate) {
@@ -96,8 +99,8 @@ exports.createApplication = async (req, res, next) => {
 // ─── GET /api/applications ────────────────────────────────────
 exports.listApplications = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
+    const page = parsePositiveInt(req.query.page, 1, 5000);
+    const limit = parsePositiveInt(req.query.limit, 20, 100);
     const skip = (page - 1) * limit;
 
     let filter = {};
@@ -105,22 +108,28 @@ exports.listApplications = async (req, res, next) => {
     // Role-based filtering
     if (req.user.role === ROLES.MAIN_AGENT) {
       const mainAgent = await MainAgent.findOne({ userId: req.user._id });
+      if (!mainAgent) return res.status(404).json({ success: false, message: 'Main Agent profile not found.' });
       filter.mainAgentId = mainAgent._id;
     } else if (req.user.role === ROLES.SUB_AGENT) {
       const subAgent = await SubAgent.findOne({ userId: req.user._id });
+      if (!subAgent) return res.status(404).json({ success: false, message: 'Sub-Agent profile not found.' });
       filter.subAgentId = subAgent._id;
     }
 
     // Additional filters
     if (req.query.status) filter.status = req.query.status;
     if (req.query.mainAgentId && [ROLES.UNIVERSITY_ADMIN, ROLES.FINANCE_STAFF].includes(req.user.role)) {
+      if (!isValidObjectId(req.query.mainAgentId)) {
+        return res.status(400).json({ success: false, message: 'Invalid mainAgentId.' });
+      }
       filter.mainAgentId = req.query.mainAgentId;
     }
     if (req.query.search) {
+      const safeSearch = String(req.query.search).trim().slice(0, 120);
       filter.$or = [
-        { 'student.fullName': new RegExp(req.query.search, 'i') },
-        { 'student.passportNumber': new RegExp(req.query.search, 'i') },
-        { referenceNumber: new RegExp(req.query.search, 'i') },
+        { 'student.fullName': new RegExp(escapeRegex(safeSearch), 'i') },
+        { 'student.passportNumber': new RegExp(escapeRegex(safeSearch), 'i') },
+        { referenceNumber: new RegExp(escapeRegex(safeSearch), 'i') },
       ];
     }
     if (req.query.intakeDate) filter.intakeDate = { $gte: new Date(req.query.intakeDate) };
@@ -147,6 +156,10 @@ exports.listApplications = async (req, res, next) => {
 // ─── GET /api/applications/:id ────────────────────────────────
 exports.getApplication = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid application ID.' });
+    }
+
     const application = await Application.findById(req.params.id)
       .populate('mainAgentId', 'contactPersonName companyName tier country email phone bankDetails')
       .populate('subAgentId', 'fullName email phone')
@@ -155,6 +168,13 @@ exports.getApplication = async (req, res, next) => {
       .lean({ virtuals: true });
 
     if (!application) return res.status(404).json({ success: false, message: 'Application not found.' });
+
+    if (req.user.role === ROLES.MAIN_AGENT) {
+      const mainAgent = await MainAgent.findOne({ userId: req.user._id });
+      if (!mainAgent || application.mainAgentId?._id.toString() !== mainAgent._id.toString()) {
+        return res.status(403).json({ success: false, message: 'Access denied.' });
+      }
+    }
 
     // RBAC data isolation for sub-agent
     if (req.user.role === ROLES.SUB_AGENT) {

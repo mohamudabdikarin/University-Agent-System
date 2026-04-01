@@ -6,19 +6,21 @@ const Commission = require('../models/Commission');
 const { AGENT_STATUSES, ROLES } = require('../config/constants');
 const { sendMainAgentWelcomeEmail } = require('../utils/email');
 const { v4: uuidv4 } = require('uuid');
-const bcrypt = require('bcryptjs');
+const { escapeRegex, parsePositiveInt, isValidObjectId } = require('../utils/security');
 
 // Utility: Build filter query from query params
 const buildAgentFilter = (query) => {
   const filter = {};
+  const safeSearch = typeof query.search === 'string' ? query.search.trim().slice(0, 120) : '';
+  const safeCountry = typeof query.country === 'string' ? query.country.trim().slice(0, 80) : '';
   if (query.status) filter.status = query.status;
-  if (query.country) filter.country = new RegExp(query.country, 'i');
+  if (safeCountry) filter.country = new RegExp(escapeRegex(safeCountry), 'i');
   if (query.tier) filter.tier = query.tier;
-  if (query.search) {
+  if (safeSearch) {
     filter.$or = [
-      { contactPersonName: new RegExp(query.search, 'i') },
-      { companyName: new RegExp(query.search, 'i') },
-      { email: new RegExp(query.search, 'i') },
+      { contactPersonName: new RegExp(escapeRegex(safeSearch), 'i') },
+      { companyName: new RegExp(escapeRegex(safeSearch), 'i') },
+      { email: new RegExp(escapeRegex(safeSearch), 'i') },
     ];
   }
   return filter;
@@ -28,8 +30,8 @@ const buildAgentFilter = (query) => {
 // Admin: list all agents with pagination + filters
 exports.listMainAgents = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
+    const page = parsePositiveInt(req.query.page, 1, 5000);
+    const limit = parsePositiveInt(req.query.limit, 20, 100);
     const skip = (page - 1) * limit;
     const filter = buildAgentFilter(req.query);
 
@@ -49,7 +51,8 @@ exports.listMainAgents = async (req, res, next) => {
       });
     }
 
-    const sortField = req.query.sortBy || 'createdAt';
+    const allowedSortFields = ['createdAt', 'updatedAt', 'companyName', 'contactPersonName', 'country', 'tier', 'status'];
+    const sortField = allowedSortFields.includes(req.query.sortBy) ? req.query.sortBy : 'createdAt';
     const sortOrder = req.query.sortOrder === 'asc' ? 1 : -1;
 
     const [agents, total] = await Promise.all([
@@ -78,12 +81,20 @@ exports.listMainAgents = async (req, res, next) => {
 // ─── GET /api/agents/main/:id ─────────────────────────────────
 exports.getMainAgent = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid agent ID.' });
+    }
+
     const agent = await MainAgent.findById(req.params.id)
       .populate('userId', 'email isActive lastLogin mustChangePassword')
       .populate('approvedBy', 'email')
       .lean({ virtuals: true });
 
     if (!agent) return res.status(404).json({ success: false, message: 'Agent not found.' });
+
+    if (req.user.role === ROLES.MAIN_AGENT && agent.userId?._id?.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
 
     // Get linked sub-agents
     const subAgents = await SubAgent.find({ mainAgentId: agent._id })

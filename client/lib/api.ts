@@ -1,6 +1,11 @@
 import axios from 'axios';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+let accessTokenMemory: string | null = null;
+
+export const setAccessToken = (token: string | null) => {
+  accessTokenMemory = token;
+};
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -12,11 +17,8 @@ const api = axios.create({
 // ─── Request Interceptor: Attach Access Token ─────────────────
 api.interceptors.request.use(
   (config) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('uams_access_token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+    if (accessTokenMemory) {
+      config.headers.Authorization = `Bearer ${accessTokenMemory}`;
     }
     return config;
   },
@@ -67,15 +69,15 @@ api.interceptors.response.use(
         );
 
         const newToken = data.data.accessToken;
-        localStorage.setItem('uams_access_token', newToken);
+        setAccessToken(newToken);
         api.defaults.headers.common.Authorization = `Bearer ${newToken}`;
         processQueue(null, newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
+        setAccessToken(null);
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('uams_access_token');
           window.location.href = '/login';
         }
         return Promise.reject(refreshError);

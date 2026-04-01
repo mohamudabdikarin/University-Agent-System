@@ -5,17 +5,27 @@ const { GetObjectCommand } = require('@aws-sdk/client-s3');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
-// ─── R2 Client ───────────────────────────────────────────────
+if (!process.env.R2_ACCESS_KEY_ID || !process.env.R2_SECRET_ACCESS_KEY || !process.env.R2_BUCKET_NAME) {
+  throw new Error('R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME must be configured.');
+}
+
+const resolvedEndpoint = (process.env.R2_ENDPOINT || '').trim()
+  || (process.env.R2_ACCOUNT_ID ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : '');
+
+if (!resolvedEndpoint) {
+  throw new Error('Either R2_ENDPOINT or R2_ACCOUNT_ID must be configured.');
+}
+
 const r2Client = new S3Client({
   region: 'auto',
-  endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  endpoint: resolvedEndpoint.replace(/\/$/, ''),
   credentials: {
     accessKeyId: process.env.R2_ACCESS_KEY_ID,
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
   },
 });
 
-const BUCKET = process.env.R2_BUCKET_NAME || 'uams-documents';
+const BUCKET = process.env.R2_BUCKET_NAME;
 const PUBLIC_URL = process.env.R2_PUBLIC_URL || '';
 
 /**

@@ -7,7 +7,11 @@ require('dotenv').config({ path: '../.env' });
 const mongoose = require('mongoose');
 const { execSync } = require('child_process');
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/uams';
+const MONGO_URI = process.env.MONGO_URI;
+
+if (!MONGO_URI) {
+  throw new Error('MONGO_URI must be configured.');
+}
 
 async function resetAndSeed() {
   console.log('\n🗑️  Dropping users collection...\n');

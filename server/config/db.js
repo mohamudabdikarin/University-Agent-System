@@ -1,7 +1,10 @@
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
-  const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/uams';
+  const MONGO_URI = process.env.MONGO_URI;
+  if (!MONGO_URI) {
+    throw new Error('MONGO_URI must be configured.');
+  }
   let retries = 5;
 
   while (retries > 0) {

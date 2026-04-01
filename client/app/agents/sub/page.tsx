@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AppShell from '@/components/layout/AppShell';
 import api from '@/lib/api';
+import { useAppSelector } from '@/hooks/useRedux';
 import Link from 'next/link';
 import { Search, UserCheck, ChevronRight } from 'lucide-react';
 import { format } from 'date-fns';
@@ -25,6 +26,7 @@ interface SubAgent {
 
 export default function SubAgentsPage() {
   const { t } = useTranslation();
+  const { user } = useAppSelector((state) => state.auth);
   const [subAgents, setSubAgents] = useState<SubAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -46,8 +48,10 @@ export default function SubAgentsPage() {
   }, [status]);
 
   useEffect(() => {
-    fetchSubAgents();
-  }, [fetchSubAgents]);
+    if (user) {
+      fetchSubAgents();
+    }
+  }, [fetchSubAgents, user]);
 
   const filteredSubAgents = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -83,7 +87,7 @@ export default function SubAgentsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('common.search')}
-                className="input-field-filled pl-10 w-full"
+                className="input-field-filled !pl-10 w-full"
               />
             </div>
             <select

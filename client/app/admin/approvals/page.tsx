@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import AppShell from '@/components/layout/AppShell';
 import api from '@/lib/api';
+import { useAppSelector } from '@/hooks/useRedux';
 import toast from 'react-hot-toast';
 import { CheckCircle, XCircle, ChevronRight, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -28,6 +29,7 @@ interface ApprovalItem {
 
 export default function ApprovalsPage() {
   const { t } = useTranslation();
+  const { user } = useAppSelector((state) => state.auth);
   const [tab, setTab] = useState<ApprovalTab>('mainAgents');
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,11 @@ export default function ApprovalsPage() {
     } finally { setLoading(false); }
   }, [tab]);
 
-  useEffect(() => { fetchPending(); }, [fetchPending]);
+  useEffect(() => { 
+    if (user) {
+      fetchPending(); 
+    }
+  }, [fetchPending, user]);
 
   const handleSelect = (item: ApprovalItem) => {
     setSelected(item);
@@ -117,7 +123,7 @@ export default function ApprovalsPage() {
         </div>
 
         {/* Tab switcher */}
-        <div className="flex gap-1 p-1 bg-surface-low rounded-pill w-fit">
+        <div className="flex flex-wrap gap-1 p-1 bg-surface-low rounded-pill w-fit max-w-full">
           {(['mainAgents', 'subAgents'] as ApprovalTab[]).map((t_) => (
             <button
               key={t_}

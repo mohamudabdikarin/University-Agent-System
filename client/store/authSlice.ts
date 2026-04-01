@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import api from '@/lib/api';
+import api, { setAccessToken } from '@/lib/api';
 
 export interface User {
   _id: string;
@@ -19,6 +19,8 @@ interface AuthState {
   error: string | null;
 }
 
+type PreferredLanguage = User['preferredLanguage'];
+
 const initialState: AuthState = {
   user: null,
   accessToken: null,
@@ -32,9 +34,7 @@ export const login = createAsyncThunk(
   async (credentials: { email: string; password: string }, { rejectWithValue }) => {
     try {
       const { data } = await api.post('/auth/login', credentials);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('uams_access_token', data.data.accessToken);
-      }
+      setAccessToken(data.data.accessToken);
       return data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.message || 'Login failed');
@@ -45,9 +45,7 @@ export const login = createAsyncThunk(
 export const logout = createAsyncThunk('auth/logout', async (_, { rejectWithValue }) => {
   try {
     await api.post('/auth/logout');
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('uams_access_token');
-    }
+    setAccessToken(null);
   } catch (err: any) {
     return rejectWithValue(err.response?.data?.message || 'Logout failed');
   }
@@ -68,13 +66,20 @@ const authSlice = createSlice({
   reducers: {
     setToken(state, action: PayloadAction<string>) {
       state.accessToken = action.payload;
+      setAccessToken(action.payload);
     },
     clearAuth(state) {
       state.user = null;
       state.accessToken = null;
+      setAccessToken(null);
     },
     setInitialized(state) {
       state.isInitialized = true;
+    },
+    setPreferredLanguage(state, action: PayloadAction<PreferredLanguage>) {
+      if (state.user) {
+        state.user.preferredLanguage = action.payload;
+      }
     },
   },
   extraReducers: (builder) => {
@@ -107,5 +112,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { setToken, clearAuth, setInitialized } = authSlice.actions;
+export const { setToken, clearAuth, setInitialized, setPreferredLanguage } = authSlice.actions;
 export default authSlice.reducer;

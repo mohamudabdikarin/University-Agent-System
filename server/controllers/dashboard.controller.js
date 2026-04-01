@@ -3,6 +3,7 @@ const SubAgent = require('../models/SubAgent');
 const Application = require('../models/Application');
 const Commission = require('../models/Commission');
 const { AGENT_STATUSES, APPLICATION_STATUSES, COMMISSION_STATUSES, ROLES } = require('../config/constants');
+const { escapeRegex } = require('../utils/security');
 
 const PIPELINE_ORDER = [
   APPLICATION_STATUSES.SUBMITTED,
@@ -398,7 +399,7 @@ exports.getGeographicData = async (req, res, next) => {
 exports.getAgentPerformance = async (req, res, next) => {
   try {
     const filter = {};
-    if (req.query.country) filter.country = new RegExp(req.query.country, 'i');
+    if (req.query.country) filter.country = new RegExp(escapeRegex(String(req.query.country).trim().slice(0, 80)), 'i');
     if (req.query.tier) filter.tier = req.query.tier;
 
     const agents = await MainAgent.find({ ...filter, status: AGENT_STATUSES.ACTIVE })

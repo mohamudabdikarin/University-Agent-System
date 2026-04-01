@@ -10,6 +10,7 @@ router.use(protect, superAdminOnly);
 // ─── Internal User Management ──────────────────────────────────
 router.get('/users',               ctrl.listAdminUsers);
 router.post('/users',              ctrl.createAdminUser);
+router.patch('/users/:id',         ctrl.updateAdminUser);
 router.patch('/users/:id/status',  ctrl.updateAdminUserStatus);
 router.delete('/users/:id',        ctrl.deleteAdminUser);
 
